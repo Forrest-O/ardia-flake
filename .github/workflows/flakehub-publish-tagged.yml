@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: "actions/checkout@v5"
         with:
-          persist-credentials: false
+          persist-credentials: true
           ref: "${{ (inputs.tag != null) && format('refs/tags/{0}', inputs.tag) || '' }}"
       - uses: "DeterminateSystems/determinate-nix-action@v3"
       - uses: "DeterminateSystems/flakehub-push@main"
