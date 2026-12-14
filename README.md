@@ -1,2 +1,2 @@
 # ardia-flake
-Ardia flake for NixOS. Incomplete as of December 13, 2026.
+Ardia flake for NixOS. Up to date as of December 13, 2026.
