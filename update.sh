@@ -1,4 +1,3 @@
-#!/usr/bin/env nix-shell
-#! nix-shell -i bash -p nix-update
+#!/usr/bin/env bash
 set -euo pipefail
-nix-update --flake --use-github-releases default
+nix run github:Mic92/nix-update -- --flake --use-github-releases default
