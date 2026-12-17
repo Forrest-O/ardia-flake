@@ -1,5 +1,5 @@
 {
-  description = "Ardia Browser Flake";
+  description = "A Nix flake for the Ardia browser";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -12,9 +12,11 @@
       packages = forAllSystems (system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
+          ardia-pkgs = pkgs.callPackage ./package.nix { };
         in
         {
-          default = pkgs.callPackage ./package.nix { };
+          inherit (ardia-pkgs) ardia ardia-appimage;
+          default = ardia-pkgs.ardia;
         });
     };
 }

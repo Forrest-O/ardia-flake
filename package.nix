@@ -1,4 +1,4 @@
-{ lib, fetchurl, appimageTools, ... }:
+{ lib, stdenv, fetchurl, appimageTools, appimage-run, makeWrapper }:
 
 let
   pname = "ardia";
@@ -8,28 +8,7 @@ let
     hash = "sha256-X1tofp2+6f7aEAb7ce2RdPaDrrqdZNW7+P+rOrIUyds=";
   };
 
-  appimageContents = appimageTools.extract {
-    inherit pname version src;
-  };
-in
-appimageTools.wrapType2 {
-  inherit pname version src;
-
-  extraInstallCommands = ''
-    # Install all desktop entries (main is visible; settings/import/little are NoDisplay=true
-    # and are launched from within the running browser)
-    for f in ${appimageContents}/share/applications/*.desktop; do
-      install -m 444 -D "$f" "$out/share/applications/$(basename "$f")"
-    done
-
-    # AppImage entries use Exec=AppRun; point them at the wrapped binary instead
-    substituteInPlace $out/share/applications/*.desktop \
-      --replace-fail 'Exec=AppRun' 'Exec=ardia'
-
-    # Icon: use the hicolor-sorted copy so the declared 256x256 size is accurate
-    install -m 444 -D ${appimageContents}/share/icons/hicolor/256x256/apps/ardia.png \
-      $out/share/icons/hicolor/256x256/apps/ardia.png
-  '';
+  appimageContents = appimageTools.extract { inherit pname version src; };
 
   meta = with lib; {
     description = "Free, open-source Chromium browser with Arc's sidebar, Dia's polish, uBlock Origin, and a CLI for your own agents.";
@@ -37,5 +16,53 @@ appimageTools.wrapType2 {
     license = licenses.gpl3Only;
     platforms = [ "x86_64-linux" ];
     mainProgram = "ardia";
+  };
+in {
+  # Regular build: sandboxed wrapType2 FHS env with desktop integration.
+  # This is the default.
+  ardia = appimageTools.wrapType2 {
+    inherit pname version src;
+
+    extraInstallCommands = ''
+      for f in ${appimageContents}/share/applications/*.desktop; do
+        install -m 444 -D "$f" "$out/share/applications/$(basename "$f")"
+      done
+      substituteInPlace $out/share/applications/*.desktop \
+        --replace-fail 'Exec=AppRun' 'Exec=ardia'
+
+      install -m 444 -D ${appimageContents}/share/icons/hicolor/256x256/apps/ardia.png \
+        $out/share/icons/hicolor/256x256/apps/ardia.png
+    '';
+
+    meta = meta;
+  };
+
+  # appimage-run build: permissive sandbox, GNOME extension support.
+  ardia-appimage = stdenv.mkDerivation {
+    inherit pname version src meta;
+
+    nativeBuildInputs = [ makeWrapper ];
+    dontUnpack = true;
+    dontBuild = true;
+
+    installPhase = ''
+      runHook preInstall
+
+      install -Dm755 ${src} $out/share/${pname}/${pname}.AppImage
+
+      for f in ${appimageContents}/share/applications/*.desktop; do
+        install -m 444 -D "$f" "$out/share/applications/$(basename "$f")"
+      done
+      substituteInPlace $out/share/applications/*.desktop \
+        --replace-fail 'Exec=AppRun' 'Exec=ardia'
+
+      install -m 444 -D ${appimageContents}/share/icons/hicolor/256x256/apps/ardia.png \
+        $out/share/icons/hicolor/256x256/apps/ardia.png
+
+      makeWrapper ${appimage-run}/bin/appimage-run $out/bin/${pname} \
+        --add-flags "$out/share/${pname}/${pname}.AppImage"
+
+      runHook postInstall
+    '';
   };
 }
